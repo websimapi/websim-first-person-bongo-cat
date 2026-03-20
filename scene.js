@@ -93,13 +93,49 @@ export class GameScene {
     }
 
     createPaws() {
-        // White fluffy paws
+        // White fluffy paws with pink toe beans
         const pawMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1.0 });
-        const pawGeo = new THREE.CapsuleGeometry(0.4, 0.6, 16, 16);
+        const beanMat = new THREE.MeshStandardMaterial({ color: 0xff88aa, roughness: 0.8 });
+        
+        const createPaw = () => {
+            const group = new THREE.Group();
+            
+            const pawGeo = new THREE.CapsuleGeometry(0.4, 0.6, 16, 16);
+            const paw = new THREE.Mesh(pawGeo, pawMat);
+            paw.castShadow = true;
+            group.add(paw);
+
+            // Main paw pad (toe bean)
+            const padGeo = new THREE.SphereGeometry(0.18, 16, 16);
+            const pad = new THREE.Mesh(padGeo, beanMat);
+            pad.scale.set(1.2, 1, 0.4);
+            pad.position.set(0, -0.2, 0.35);
+            pad.rotation.x = -0.2;
+            group.add(pad);
+
+            // 4 little toes
+            const toeGeo = new THREE.SphereGeometry(0.1, 16, 16);
+            const toes = [
+                [-0.22, -0.38, 0.32],
+                [-0.08, -0.46, 0.32],
+                [0.08, -0.46, 0.32],
+                [0.22, -0.38, 0.32]
+            ];
+            
+            toes.forEach(pos => {
+                const toe = new THREE.Mesh(toeGeo, beanMat);
+                toe.scale.set(1, 1, 0.5);
+                toe.position.set(...pos);
+                toe.rotation.x = -0.2;
+                group.add(toe);
+            });
+
+            return group;
+        };
 
         this.paws = {
-            left: new THREE.Mesh(pawGeo, pawMat),
-            right: new THREE.Mesh(pawGeo, pawMat)
+            left: createPaw(),
+            right: createPaw()
         };
 
         // Base positions (hovering in front of camera)

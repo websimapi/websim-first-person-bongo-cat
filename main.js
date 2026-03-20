@@ -132,11 +132,13 @@ class Game {
 
         window.addEventListener('touchstart', (e) => {
             if (e.target.closest('#start-overlay')) return;
+            // Prevent default to stop duplicate simulated mousedown events from firing
+            e.preventDefault();
             // Handle multiple simultaneous touches
             for (let i = 0; i < e.changedTouches.length; i++) {
                 handleTap(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
             }
-        }, { passive: false }); // passive: false allows preventDefault if we add it later
+        }, { passive: false });
     }
 
     hit(side) {

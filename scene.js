@@ -163,10 +163,8 @@ export class GameScene {
         // Rotations: +X pitches the front of the paw UP.
         this.pawBaseRot = {
             left: new THREE.Euler(0.4, 0.15, 0),
-            right: new Euler(0.4, -0.15, 0)
+            right: new THREE.Euler(0.4, -0.15, 0)
         };
-        // Use full THREE notation above
-        this.pawBaseRot.right = new THREE.Euler(0.4, -0.15, 0);
 
         this.pawHitRot = {
             left: new THREE.Euler(-0.1, 0.1, 0),

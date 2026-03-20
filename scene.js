@@ -93,74 +93,92 @@ export class GameScene {
     }
 
     createPaws() {
-        // White fluffy paws with pink toe beans
-        const pawMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1.0 });
-        const beanMat = new THREE.MeshStandardMaterial({ color: 0xff88aa, roughness: 0.8 });
+        const pawMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+        const beanMat = new THREE.MeshStandardMaterial({ color: 0xff88aa, roughness: 0.7 });
         
-        const createPaw = () => {
+        const createPaw = (isLeft) => {
             const group = new THREE.Group();
             
-            const pawGeo = new THREE.CapsuleGeometry(0.4, 0.6, 16, 16);
-            const paw = new THREE.Mesh(pawGeo, pawMat);
-            paw.castShadow = true;
-            group.add(paw);
+            // Arm connecting to the body
+            const armGeo = new THREE.CylinderGeometry(0.35, 0.45, 4, 32);
+            const arm = new THREE.Mesh(armGeo, pawMat);
+            arm.rotation.x = Math.PI / 2; // Lay flat along local Z
+            arm.position.set(0, 0, 2); // Extend backward to Z=4
+            arm.castShadow = true;
+            group.add(arm);
 
-            // Main paw pad (toe bean)
-            const padGeo = new THREE.SphereGeometry(0.18, 16, 16);
-            const pad = new THREE.Mesh(padGeo, beanMat);
-            pad.scale.set(1.2, 1, 0.4);
-            pad.position.set(0, -0.2, 0.35);
-            pad.rotation.x = -0.2;
-            group.add(pad);
+            // Paw base
+            const pawBaseGeo = new THREE.SphereGeometry(0.5, 32, 32);
+            const pawBase = new THREE.Mesh(pawBaseGeo, pawMat);
+            pawBase.scale.set(1.1, 0.75, 1.1);
+            pawBase.castShadow = true;
+            group.add(pawBase);
 
-            // 4 little toes
-            const toeGeo = new THREE.SphereGeometry(0.1, 16, 16);
-            const toes = [
-                [-0.22, -0.38, 0.32],
-                [-0.08, -0.46, 0.32],
-                [0.08, -0.46, 0.32],
-                [0.22, -0.38, 0.32]
-            ];
+            // 4 Toes
+            const toeGeo = new THREE.SphereGeometry(0.18, 32, 32);
+            const toeXs = [-0.32, -0.11, 0.11, 0.32];
+            const toeZs = [-0.35, -0.45, -0.45, -0.35];
             
-            toes.forEach(pos => {
-                const toe = new THREE.Mesh(toeGeo, beanMat);
-                toe.scale.set(1, 1, 0.5);
-                toe.position.set(...pos);
-                toe.rotation.x = -0.2;
+            for (let i = 0; i < 4; i++) {
+                const toe = new THREE.Mesh(toeGeo, pawMat);
+                toe.scale.set(1, 0.8, 1.2);
+                toe.position.set(toeXs[i], 0.05, toeZs[i]);
+                toe.castShadow = true;
                 group.add(toe);
-            });
+
+                // Toe beans (underneath toes)
+                const bean = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 16), beanMat);
+                bean.scale.set(1, 0.4, 1.2);
+                bean.position.set(toeXs[i], -0.12, toeZs[i] - 0.02);
+                group.add(bean);
+            }
+
+            // Main metacarpal pad (big bean underneath)
+            const mainBeanGeo = new THREE.SphereGeometry(0.28, 32, 32);
+            const mainBean = new THREE.Mesh(mainBeanGeo, beanMat);
+            mainBean.scale.set(1.2, 0.4, 1.0);
+            mainBean.position.set(0, -0.3, -0.05);
+            group.add(mainBean);
 
             return group;
         };
 
         this.paws = {
-            left: createPaw(),
-            right: createPaw()
+            left: createPaw(true),
+            right: createPaw(false)
         };
 
-        // Base positions (hovering in front of camera)
+        // Base resting positions (hovering, ready to strike)
         this.pawBasePos = {
-            left: new THREE.Vector3(-1.4, 3.0, 1.5),
-            right: new THREE.Vector3(1.4, 3.0, 1.5)
+            left: new THREE.Vector3(-1.4, 2.5, 1.8),
+            right: new THREE.Vector3(1.4, 2.5, 1.8)
         };
 
-        // Hit positions (on the bongos)
+        // Hit positions (contact with bongos)
         this.pawHitPos = {
-            left: new THREE.Vector3(-1.4, 1.6, 0.2),
-            right: new THREE.Vector3(1.4, 1.5, 0.2)
+            left: new THREE.Vector3(-1.35, 1.8, 0.0), // Hits the taller left bongo
+            right: new THREE.Vector3(1.35, 1.7, 0.0) // Hits the shorter right bongo
         };
 
-        // Setup left paw
-        this.paws.left.position.copy(this.pawBasePos.left);
-        this.paws.left.rotation.set(-0.5, 0, 0.2); // Point downwards
-        this.paws.left.castShadow = true;
-        this.scene.add(this.paws.left);
+        // Rotations: +X pitches the front of the paw UP.
+        this.pawBaseRot = {
+            left: new THREE.Euler(0.4, 0.15, 0),
+            right: new Euler(0.4, -0.15, 0)
+        };
+        // Use full THREE notation above
+        this.pawBaseRot.right = new THREE.Euler(0.4, -0.15, 0);
 
-        // Setup right paw
-        this.paws.right.position.copy(this.pawBasePos.right);
-        this.paws.right.rotation.set(-0.5, 0, -0.2); // Point downwards
-        this.paws.right.castShadow = true;
-        this.scene.add(this.paws.right);
+        this.pawHitRot = {
+            left: new THREE.Euler(-0.1, 0.1, 0),
+            right: new THREE.Euler(-0.1, -0.1, 0)
+        };
+
+        // Setup initial transforms
+        ['left', 'right'].forEach(side => {
+            this.paws[side].position.copy(this.pawBasePos[side]);
+            this.paws[side].rotation.copy(this.pawBaseRot[side]);
+            this.scene.add(this.paws[side]);
+        });
 
         // Animation state
         this.pawStates = {
@@ -196,15 +214,16 @@ export class GameScene {
             }
 
             // Lerp position based on progress
-            // progress 1 = hit pos, progress 0 = base pos
             paw.position.lerpVectors(
                 this.pawBasePos[side], 
                 this.pawHitPos[side], 
                 state.progress
             );
             
-            // Add a little rotation "bounce"
-            paw.rotation.x = -0.5 - (state.progress * 0.4);
+            // Lerp rotation manually for a smooth slap effect
+            paw.rotation.x = THREE.MathUtils.lerp(this.pawBaseRot[side].x, this.pawHitRot[side].x, state.progress);
+            paw.rotation.y = THREE.MathUtils.lerp(this.pawBaseRot[side].y, this.pawHitRot[side].y, state.progress);
+            paw.rotation.z = THREE.MathUtils.lerp(this.pawBaseRot[side].z, this.pawHitRot[side].z, state.progress);
         });
 
         this.renderer.render(this.scene, this.camera);

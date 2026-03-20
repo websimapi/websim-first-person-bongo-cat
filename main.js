@@ -11,8 +11,46 @@ class Game {
         
         this.clock = new THREE.Clock();
         this.isRunning = false;
+        this.isRotated = false;
 
         this.setupUI();
+        this.handleResize();
+        window.addEventListener('resize', this.handleResize.bind(this));
+    }
+
+    handleResize() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const container = document.getElementById('game-container');
+        const overlay = document.getElementById('start-overlay');
+        
+        if (h > w) { // Portrait
+            container.style.width = `${h}px`;
+            container.style.height = `${w}px`;
+            container.classList.add('rotate90');
+            
+            if (overlay) {
+                overlay.style.width = `${h}px`;
+                overlay.style.height = `${w}px`;
+                overlay.classList.add('rotate90');
+            }
+            
+            this.scene.resize(h, w);
+            this.isRotated = true;
+        } else { // Landscape
+            container.style.width = `${w}px`;
+            container.style.height = `${h}px`;
+            container.classList.remove('rotate90');
+            
+            if (overlay) {
+                overlay.style.width = `${w}px`;
+                overlay.style.height = `${h}px`;
+                overlay.classList.remove('rotate90');
+            }
+            
+            this.scene.resize(w, h);
+            this.isRotated = false;
+        }
     }
 
     setupUI() {
@@ -69,26 +107,34 @@ class Game {
         });
 
         // Desktop Mouse / Mobile Touch
-        const handleTap = (clientX) => {
-            const halfWidth = window.innerWidth / 2;
-            if (clientX < halfWidth) {
-                this.hit('left');
+        const handleTap = (clientX, clientY) => {
+            if (this.isRotated) {
+                // Rotated 90deg clockwise. Top of physical screen is right bongo.
+                if (clientY > window.innerHeight / 2) {
+                    this.hit('left');
+                } else {
+                    this.hit('right');
+                }
             } else {
-                this.hit('right');
+                if (clientX < window.innerWidth / 2) {
+                    this.hit('left');
+                } else {
+                    this.hit('right');
+                }
             }
         };
 
         window.addEventListener('mousedown', (e) => {
             // Ignore UI clicks
             if (e.target.closest('#start-overlay')) return;
-            handleTap(e.clientX);
+            handleTap(e.clientX, e.clientY);
         });
 
         window.addEventListener('touchstart', (e) => {
             if (e.target.closest('#start-overlay')) return;
             // Handle multiple simultaneous touches
             for (let i = 0; i < e.changedTouches.length; i++) {
-                handleTap(e.changedTouches[i].clientX);
+                handleTap(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
             }
         }, { passive: false }); // passive: false allows preventDefault if we add it later
     }

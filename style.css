@@ -17,18 +17,25 @@ body, html {
 }
 
 #game-container {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
     display: block;
 }
 
+#game-container.rotate90 {
+    transform: translate(-50%, -50%) rotate(90deg);
+}
+
 /* UI Overlays */
-#start-overlay, #orientation-blocker {
+#start-overlay {
     position: absolute;
-    top: 0;
-    left: 0;
+    top: 50%;
+    left: 50%;
     width: 100%;
     height: 100%;
+    transform: translate(-50%, -50%);
     background-color: rgba(20, 20, 30, 0.95);
     color: white;
     display: flex;
@@ -37,6 +44,10 @@ body, html {
     align-items: center;
     z-index: 100;
     transition: opacity 0.5s ease;
+}
+
+#start-overlay.rotate90 {
+    transform: translate(-50%, -50%) rotate(90deg);
 }
 
 #start-overlay h1 {
@@ -75,22 +86,3 @@ body, html {
     .mobile-instruction { display: block; }
 }
 
-/* Orientation Blocker Logic */
-#orientation-blocker {
-    display: none;
-    z-index: 200;
-    background-color: #111;
-}
-
-#orientation-blocker p {
-    font-size: 1.5rem;
-    text-align: center;
-    padding: 20px;
-}
-
-/* On mobile portrait, show the blocker */
-@media screen and (max-width: 768px) and (orientation: portrait) {
-    #orientation-blocker {
-        display: flex;
-    }
-}

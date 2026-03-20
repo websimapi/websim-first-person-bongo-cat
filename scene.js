@@ -12,7 +12,6 @@ export class GameScene {
 
         // Setup Renderer
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
-        this.renderer.setSize(window.innerWidth, window.innerHeight);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         container.appendChild(this.renderer.domElement);
@@ -21,9 +20,6 @@ export class GameScene {
         this.createEnvironment();
         this.createBongos();
         this.createPaws();
-
-        // Handle resize
-        window.addEventListener('resize', this.onWindowResize.bind(this));
     }
 
     createLighting() {
@@ -137,10 +133,10 @@ export class GameScene {
         };
     }
 
-    onWindowResize() {
-        this.camera.aspect = window.innerWidth / window.innerHeight;
+    resize(w, h) {
+        this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
-        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setSize(w, h);
     }
 
     triggerHit(side) {

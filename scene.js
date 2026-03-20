@@ -148,10 +148,15 @@ export class GameScene {
             right: createPaw(false)
         };
 
-        // Base resting positions (hovering, ready to strike)
-        this.pawBasePos = {
+        this.defaultPawBasePos = {
             left: new THREE.Vector3(-1.4, 2.5, 1.8),
             right: new THREE.Vector3(1.4, 2.5, 1.8)
+        };
+
+        // Current resting/tracking positions
+        this.pawBasePos = {
+            left: this.defaultPawBasePos.left.clone(),
+            right: this.defaultPawBasePos.right.clone()
         };
 
         // Hit positions (contact with bongos)
@@ -215,6 +220,40 @@ export class GameScene {
         this.pawStates.right.clapProgress = 1.0;
     }
 
+    updateHandTracking(state) {
+        ['left', 'right'].forEach(side => {
+            const hand = state[side];
+            const targetPos = this.pawBasePos[side];
+            
+            if (hand.present) {
+                let mappedX;
+                if (side === 'left') {
+                    // Left hand x in [0.5, 1.0]. Target around -1.4
+                    mappedX = -1.4 - (hand.x - 0.75) * 3.0;
+                } else {
+                    // Right hand x in [0.0, 0.5]. Target around 1.4
+                    mappedX = 1.4 - (hand.x - 0.25) * 3.0;
+                }
+                
+                // Z mapping (forward/backward):
+                // hand.y from 0 to 1 -> map to Z from 0.5 to 3.0
+                const mappedZ = 1.0 + hand.y * 2.5;
+
+                // Y mapping (height):
+                // size from ~0.1 to 0.25 -> map to Y from 3.5 down to 1.8
+                const mappedY = 3.5 - (hand.size * 6.0);
+                
+                // Smoothly lerp towards hand position to avoid jitter
+                targetPos.x += (mappedX - targetPos.x) * 0.2;
+                targetPos.y += (Math.max(1.8, mappedY) - targetPos.y) * 0.2;
+                targetPos.z += (mappedZ - targetPos.z) * 0.2;
+            } else {
+                // Return to default resting position if hand lost
+                targetPos.lerp(this.defaultPawBasePos[side], 0.05);
+            }
+        });
+    }
+
     update(deltaTime) {
         // Animate paws returning to base position
         const returnSpeed = 8.0 * deltaTime; // Adjust for snappiness
@@ -238,7 +277,12 @@ export class GameScene {
                 paw.rotation.y = THREE.MathUtils.lerp(this.pawBaseRot[side].y, this.pawClapRot[side].y, state.clapProgress);
                 paw.rotation.z = THREE.MathUtils.lerp(this.pawBaseRot[side].z, this.pawClapRot[side].z, state.clapProgress);
             } else if (state.progress > 0) {
-                paw.position.lerpVectors(this.pawBasePos[side], this.pawHitPos[side], state.progress);
+                const dynamicHitPos = new THREE.Vector3(
+                    this.pawBasePos[side].x,
+                    this.pawHitPos[side].y,
+                    Math.max(0.0, this.pawBasePos[side].z - 0.5)
+                );
+                paw.position.lerpVectors(this.pawBasePos[side], dynamicHitPos, state.progress);
                 paw.rotation.x = THREE.MathUtils.lerp(this.pawBaseRot[side].x, this.pawHitRot[side].x, state.progress);
                 paw.rotation.y = THREE.MathUtils.lerp(this.pawBaseRot[side].y, this.pawHitRot[side].y, state.progress);
                 paw.rotation.z = THREE.MathUtils.lerp(this.pawBaseRot[side].z, this.pawHitRot[side].z, state.progress);

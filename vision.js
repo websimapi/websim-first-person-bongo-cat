@@ -8,11 +8,27 @@ export class HandTracker {
         this.video.setAttribute('playsinline', '');
         this.video.style.display = 'none';
         document.body.appendChild(this.video);
-        this.handsDetected = 0;
-        this.handsDistance = 1.0;
+        
         this.lastVideoTime = -1;
-        this.recentlyClose = false;
-        this.lastCloseTime = 0;
+        
+        this.state = {
+            left: { x: 0, y: 0, size: 0, present: false },
+            right: { x: 0, y: 0, size: 0, present: false },
+            distance: 1.0
+        };
+        
+        this.onHit = null;
+        this.onClap = null;
+        
+        this.hitThreshold = 0.22; 
+        this.hitRelease = 0.18;   
+        
+        this.leftHitting = false;
+        this.rightHitting = false;
+        
+        this.clapThreshold = 0.15; 
+        this.clapRelease = 0.3;    
+        this.canClap = true;
     }
 
     async init() {
@@ -39,7 +55,7 @@ export class HandTracker {
             
             this.update();
         } catch (err) {
-            console.warn("Camera access denied or failed. Hand tracking disabled. Fallback to mic only.", err);
+            console.warn("Camera access denied or failed.", err);
         }
     }
 
@@ -52,39 +68,66 @@ export class HandTracker {
                 const startTimeMs = performance.now();
                 const results = this.handLandmarker.detectForVideo(this.video, startTimeMs);
                 
-                this.handsDetected = results.landmarks ? results.landmarks.length : 0;
-                
-                if (this.handsDetected >= 2) {
-                    // Approximate distance between wrists (landmark 0)
-                    const hand1 = results.landmarks[0][0];
-                    const hand2 = results.landmarks[1][0];
-                    
-                    const dx = hand1.x - hand2.x;
-                    const dy = hand1.y - hand2.y;
-                    const dz = hand1.z - hand2.z;
-                    
-                    this.handsDistance = Math.sqrt(dx*dx + dy*dy + dz*dz);
-                    
-                    // Allow up to 0.5 normalized distance to count as "nearby"
-                    if (this.handsDistance < 0.5) {
-                        this.recentlyClose = true;
-                        this.lastCloseTime = startTimeMs;
-                    }
-                }
-                
-                // Keep the "recently close" state valid for 500ms to allow audio sync
-                if (performance.now() - this.lastCloseTime > 500) {
-                    this.recentlyClose = false;
-                }
+                this.processResults(results);
             }
         } catch (e) {
             console.error("Vision update error:", e);
         }
     }
 
-    areHandsClose() {
-        // Fallback to true if hand tracking failed to load, keeping the game playable via mic only
-        if (!this.handLandmarker) return true; 
-        return this.recentlyClose;
+    processResults(results) {
+        this.state.left.present = false;
+        this.state.right.present = false;
+
+        if (!results.landmarks || results.landmarks.length === 0) return;
+
+        const hands = results.landmarks.map(landmarks => {
+            const wrist = landmarks[0];
+            const middle = landmarks[9];
+            const size = Math.hypot(wrist.x - middle.x, wrist.y - middle.y);
+            return { x: wrist.x, y: wrist.y, size };
+        });
+
+        // Sort hands by X to determine left/right
+        // Face-up phone: user left hand is on the right side of unmirrored feed (x ~ 1.0)
+        hands.sort((a, b) => b.x - a.x);
+
+        if (hands.length === 1) {
+            if (hands[0].x > 0.5) {
+                this.updateHand('left', hands[0]);
+            } else {
+                this.updateHand('right', hands[0]);
+            }
+        } else if (hands.length >= 2) {
+            this.updateHand('left', hands[0]);
+            this.updateHand('right', hands[1]);
+            
+            // Check for clap
+            const dist = Math.hypot(hands[0].x - hands[1].x, hands[0].y - hands[1].y);
+            this.state.distance = dist;
+            
+            if (dist < this.clapThreshold && this.canClap) {
+                this.canClap = false;
+                if (this.onClap) this.onClap();
+            } else if (dist > this.clapRelease) {
+                this.canClap = true;
+            }
+        }
+    }
+
+    updateHand(side, data) {
+        this.state[side] = { ...data, present: true };
+        
+        const isHitting = side === 'left' ? this.leftHitting : this.rightHitting;
+        
+        if (!isHitting && data.size > this.hitThreshold) {
+            if (side === 'left') this.leftHitting = true;
+            else this.rightHitting = true;
+            
+            if (this.onHit) this.onHit(side);
+        } else if (isHitting && data.size < this.hitRelease) {
+            if (side === 'left') this.leftHitting = false;
+            else this.rightHitting = false;
+        }
     }
 }

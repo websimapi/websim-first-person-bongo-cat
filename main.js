@@ -79,15 +79,20 @@ class Game {
             }
 
             // Initialize Audio & Vision (must be done after user gesture)
-            startBtn.textContent = "Loading sounds, mic & camera...";
+            startBtn.textContent = "Loading sounds & camera...";
             
+            // Setup vision callbacks
+            this.handTracker.onHit = (side) => {
+                if (this.isRunning) this.hit(side);
+            };
+            this.handTracker.onClap = () => {
+                if (this.isRunning) this.onClapDetected();
+            };
+
             // Fire both init requests concurrently to save time
             await Promise.all([
                 this.handTracker.init(),
-                this.audio.init(
-                    () => this.onClapDetected(),
-                    () => this.handTracker.areHandsClose()
-                )
+                this.audio.init()
             ]);
 
             // Hide overlay and start game
@@ -168,6 +173,10 @@ class Game {
         requestAnimationFrame(this.loop.bind(this));
         
         const deltaTime = this.clock.getDelta();
+        
+        // Pass hand tracking state to scene to move paws dynamically
+        this.scene.updateHandTracking(this.handTracker.state);
+        
         this.scene.update(deltaTime);
     }
 }

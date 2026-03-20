@@ -5,7 +5,7 @@ export class AudioManager {
         this.isLoaded = false;
     }
 
-    async init(onClapCallback) {
+    async init(onClapCallback, checkHandsCallback) {
         if (this.ctx.state === 'suspended') {
             await this.ctx.resume();
         }
@@ -17,11 +17,11 @@ export class AudioManager {
         this.isLoaded = true;
         
         if (onClapCallback) {
-            this.startMic(onClapCallback);
+            this.startMic(onClapCallback, checkHandsCallback);
         }
     }
 
-    async startMic(onClap) {
+    async startMic(onClap, checkHandsCallback) {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             const source = this.ctx.createMediaStreamSource(stream);
@@ -57,8 +57,11 @@ export class AudioManager {
                 // 1. Must be louder than an absolute baseline (prevents triggering in dead silence)
                 // 2. Must be a sudden spike compared to the recent moving average
                 if (rms > 0.025 && rms > movingAverage * 3.0 && (now - lastClapTime > 250)) {
-                    lastClapTime = now;
-                    if (onClap) onClap();
+                    // Check if hands were recently close (vision)
+                    if (!checkHandsCallback || checkHandsCallback()) {
+                        lastClapTime = now;
+                        if (onClap) onClap();
+                    }
                 }
                 
                 // Track background noise envelope (adapts quickly to reject sustained noises)

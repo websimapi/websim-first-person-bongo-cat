@@ -1,10 +1,12 @@
 import { AudioManager } from './audio.js';
 import { GameScene } from './scene.js';
+import { HandTracker } from './vision.js';
 import * as THREE from 'three';
 
 class Game {
     constructor() {
         this.audio = new AudioManager();
+        this.handTracker = new HandTracker();
         
         const container = document.getElementById('game-container');
         this.scene = new GameScene(container);
@@ -76,9 +78,17 @@ class Game {
                 }
             }
 
-            // Initialize Audio (must be done after user gesture)
-            startBtn.textContent = "Loading sounds & mic...";
-            await this.audio.init(() => this.onClapDetected());
+            // Initialize Audio & Vision (must be done after user gesture)
+            startBtn.textContent = "Loading sounds, mic & camera...";
+            
+            // Fire both init requests concurrently to save time
+            await Promise.all([
+                this.handTracker.init(),
+                this.audio.init(
+                    () => this.onClapDetected(),
+                    () => this.handTracker.areHandsClose()
+                )
+            ]);
 
             // Hide overlay and start game
             overlay.style.opacity = '0';

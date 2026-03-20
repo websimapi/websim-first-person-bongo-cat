@@ -5,15 +5,58 @@ export class AudioManager {
         this.isLoaded = false;
     }
 
-    async init() {
+    async init(onClapCallback) {
         if (this.ctx.state === 'suspended') {
             await this.ctx.resume();
         }
         await Promise.all([
             this.load('left', 'bongo_left.mp3'),
-            this.load('right', 'bongo_right.mp3')
+            this.load('right', 'bongo_right.mp3'),
+            this.load('clap', 'clap.mp3')
         ]);
         this.isLoaded = true;
+        
+        if (onClapCallback) {
+            this.startMic(onClapCallback);
+        }
+    }
+
+    async startMic(onClap) {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const source = this.ctx.createMediaStreamSource(stream);
+            const analyser = this.ctx.createAnalyser();
+            analyser.fftSize = 256;
+            source.connect(analyser);
+            
+            const micDataArray = new Float32Array(analyser.fftSize);
+            let micBackgroundNoise = 0;
+            let lastClapTime = 0;
+            const micThreshold = 0.2; // Threshold for clap detection
+            
+            const detectClap = () => {
+                requestAnimationFrame(detectClap);
+                analyser.getFloatTimeDomainData(micDataArray);
+                
+                let sumSquares = 0;
+                for (let i = 0; i < micDataArray.length; i++) {
+                    sumSquares += micDataArray[i] * micDataArray[i];
+                }
+                const rms = Math.sqrt(sumSquares / micDataArray.length);
+                
+                micBackgroundNoise = micBackgroundNoise * 0.95 + rms * 0.05;
+                
+                const now = performance.now();
+                if (rms > micBackgroundNoise + micThreshold && (now - lastClapTime > 300)) {
+                    lastClapTime = now;
+                    if (onClap) onClap();
+                }
+            };
+            
+            detectClap();
+        } catch (err) {
+            console.warn('Microphone access denied or failed. Clapping feature disabled.', err);
+        }
     }
 
     async load(name, url) {
@@ -24,19 +67,24 @@ export class AudioManager {
         } catch (e) {
             console.error(`Failed to load audio: ${url}`, e);
             // Fallback synthetic sound if asset fails
-            this.buffers[name] = this.createSyntheticBongo(name === 'left' ? 150 : 250);
+            this.buffers[name] = this.createSyntheticBongo(name === 'left' ? 150 : 250, name === 'clap');
         }
     }
 
-    createSyntheticBongo(freq) {
+    createSyntheticBongo(freq, isClap = false) {
         // Fallback generator just in case assets are missing
-        const duration = 0.5;
+        const duration = isClap ? 0.2 : 0.5;
         const sampleRate = this.ctx.sampleRate;
         const buffer = this.ctx.createBuffer(1, sampleRate * duration, sampleRate);
         const data = buffer.getChannelData(0);
         for (let i = 0; i < buffer.length; i++) {
             const t = i / sampleRate;
-            data[i] = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 10);
+            if (isClap) {
+                // White noise burst for clap fallback
+                data[i] = (Math.random() * 2 - 1) * Math.exp(-t * 30);
+            } else {
+                data[i] = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 10);
+            }
         }
         return buffer;
     }

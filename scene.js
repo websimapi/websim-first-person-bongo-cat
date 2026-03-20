@@ -178,10 +178,21 @@ export class GameScene {
             this.scene.add(this.paws[side]);
         });
 
+        // Clap positions
+        this.pawClapPos = {
+            left: new THREE.Vector3(-0.3, 2.8, 1.0),
+            right: new THREE.Vector3(0.3, 2.8, 1.0)
+        };
+
+        this.pawClapRot = {
+            left: new THREE.Euler(0.8, 0.5, -1.0),
+            right: new THREE.Euler(0.8, -0.5, 1.0)
+        };
+
         // Animation state
         this.pawStates = {
-            left: { hitting: false, progress: 0 },
-            right: { hitting: false, progress: 0 }
+            left: { progress: 0, clapProgress: 0 },
+            right: { progress: 0, clapProgress: 0 }
         };
     }
 
@@ -193,8 +204,15 @@ export class GameScene {
 
     triggerHit(side) {
         // Snap immediately to hitting position, then lerp back
-        this.pawStates[side].hitting = true;
+        this.pawStates[side].clapProgress = 0; // Cancel clap if hitting
         this.pawStates[side].progress = 1.0; 
+    }
+
+    triggerClap() {
+        this.pawStates.left.progress = 0;
+        this.pawStates.left.clapProgress = 1.0;
+        this.pawStates.right.progress = 0;
+        this.pawStates.right.clapProgress = 1.0;
     }
 
     update(deltaTime) {
@@ -206,22 +224,28 @@ export class GameScene {
             const paw = this.paws[side];
             
             if (state.progress > 0) {
-                // Decay the hit progress
                 state.progress -= returnSpeed;
                 if (state.progress < 0) state.progress = 0;
             }
+            if (state.clapProgress > 0) {
+                state.clapProgress -= returnSpeed * 0.8; // Claps slightly slower to read the motion
+                if (state.clapProgress < 0) state.clapProgress = 0;
+            }
 
-            // Lerp position based on progress
-            paw.position.lerpVectors(
-                this.pawBasePos[side], 
-                this.pawHitPos[side], 
-                state.progress
-            );
-            
-            // Lerp rotation manually for a smooth slap effect
-            paw.rotation.x = THREE.MathUtils.lerp(this.pawBaseRot[side].x, this.pawHitRot[side].x, state.progress);
-            paw.rotation.y = THREE.MathUtils.lerp(this.pawBaseRot[side].y, this.pawHitRot[side].y, state.progress);
-            paw.rotation.z = THREE.MathUtils.lerp(this.pawBaseRot[side].z, this.pawHitRot[side].z, state.progress);
+            if (state.clapProgress > 0) {
+                paw.position.lerpVectors(this.pawBasePos[side], this.pawClapPos[side], state.clapProgress);
+                paw.rotation.x = THREE.MathUtils.lerp(this.pawBaseRot[side].x, this.pawClapRot[side].x, state.clapProgress);
+                paw.rotation.y = THREE.MathUtils.lerp(this.pawBaseRot[side].y, this.pawClapRot[side].y, state.clapProgress);
+                paw.rotation.z = THREE.MathUtils.lerp(this.pawBaseRot[side].z, this.pawClapRot[side].z, state.clapProgress);
+            } else if (state.progress > 0) {
+                paw.position.lerpVectors(this.pawBasePos[side], this.pawHitPos[side], state.progress);
+                paw.rotation.x = THREE.MathUtils.lerp(this.pawBaseRot[side].x, this.pawHitRot[side].x, state.progress);
+                paw.rotation.y = THREE.MathUtils.lerp(this.pawBaseRot[side].y, this.pawHitRot[side].y, state.progress);
+                paw.rotation.z = THREE.MathUtils.lerp(this.pawBaseRot[side].z, this.pawHitRot[side].z, state.progress);
+            } else {
+                paw.position.copy(this.pawBasePos[side]);
+                paw.rotation.copy(this.pawBaseRot[side]);
+            }
         });
 
         this.renderer.render(this.scene, this.camera);

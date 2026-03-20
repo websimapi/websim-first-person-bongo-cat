@@ -77,8 +77,8 @@ class Game {
             }
 
             // Initialize Audio (must be done after user gesture)
-            startBtn.textContent = "Loading sounds...";
-            await this.audio.init();
+            startBtn.textContent = "Loading sounds & mic...";
+            await this.audio.init(() => this.onClapDetected());
 
             // Hide overlay and start game
             overlay.style.opacity = '0';
@@ -144,6 +144,12 @@ class Game {
     hit(side) {
         this.scene.triggerHit(side);
         this.audio.play(side);
+    }
+
+    onClapDetected() {
+        if (!this.isRunning) return;
+        this.scene.triggerClap();
+        this.audio.play('clap');
     }
 
     loop() {

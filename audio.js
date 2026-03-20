@@ -25,14 +25,21 @@ export class AudioManager {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             const source = this.ctx.createMediaStreamSource(stream);
+            
+            // High-pass filter to remove low-frequency speech and background rumble
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.value = 2500; // Claps have lots of high-frequency energy, speech usually doesn't
+            
             const analyser = this.ctx.createAnalyser();
-            analyser.fftSize = 256;
-            source.connect(analyser);
+            analyser.fftSize = 512;
+            
+            source.connect(filter);
+            filter.connect(analyser);
             
             const micDataArray = new Float32Array(analyser.fftSize);
-            let micBackgroundNoise = 0;
+            let movingAverage = 0;
             let lastClapTime = 0;
-            const micThreshold = 0.2; // Threshold for clap detection
             
             const detectClap = () => {
                 requestAnimationFrame(detectClap);
@@ -44,13 +51,18 @@ export class AudioManager {
                 }
                 const rms = Math.sqrt(sumSquares / micDataArray.length);
                 
-                micBackgroundNoise = micBackgroundNoise * 0.95 + rms * 0.05;
-                
                 const now = performance.now();
-                if (rms > micBackgroundNoise + micThreshold && (now - lastClapTime > 300)) {
+                
+                // Transient detection: look for a sharp volume spike in the high frequencies
+                // 1. Must be louder than an absolute baseline (prevents triggering in dead silence)
+                // 2. Must be a sudden spike compared to the recent moving average
+                if (rms > 0.025 && rms > movingAverage * 3.0 && (now - lastClapTime > 250)) {
                     lastClapTime = now;
                     if (onClap) onClap();
                 }
+                
+                // Track background noise envelope (adapts quickly to reject sustained noises)
+                movingAverage = movingAverage * 0.8 + rms * 0.2;
             };
             
             detectClap();
